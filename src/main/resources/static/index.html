@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Inventory</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --text: #1f2937; --muted: #6b7280;
+    --primary: #2563eb; --primary-dark: #1d4ed8; --danger: #dc2626;
+    --ok: #16a34a; --warn: #d97706; --border: #e5e7eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111827; --card: #1f2937; --text: #f3f4f6; --muted: #9ca3af; --border: #374151; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { background: var(--primary); color: #fff; padding: 12px 24px; display: flex;
+           align-items: center; justify-content: space-between; }
+  header h1 { font-size: 1.15rem; margin: 0; }
+  header .user { display: flex; gap: 12px; align-items: center; font-size: .9rem; }
+  .badge { background: rgba(255,255,255,.2); border-radius: 999px; padding: 2px 10px; text-transform: uppercase; font-size: .75rem; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tab { padding: 8px 16px; border: 1px solid var(--border); background: var(--card); color: var(--text);
+         border-radius: 8px; cursor: pointer; font-size: .95rem; }
+  .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: .8rem; color: var(--muted); gap: 4px; }
+  input, select { padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: .9rem;
+                  background: var(--card); color: var(--text); width: 100%; }
+  button { padding: 8px 14px; border: 0; border-radius: 6px; cursor: pointer; font-size: .9rem;
+           background: var(--primary); color: #fff; }
+  button:hover { background: var(--primary-dark); }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button.danger { background: var(--danger); }
+  button.small { padding: 4px 10px; font-size: .8rem; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .spacer { flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; }
+  td.num, th.num { text-align: right; }
+  .table-wrap { overflow-x: auto; }
+  .pager { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 12px; color: var(--muted); font-size: .9rem; }
+  .group h3 { margin: 0 0 8px; font-size: 1rem; }
+  .group small { color: var(--muted); font-weight: normal; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .kpi .v { font-size: 1.6rem; font-weight: 700; }
+  .kpi .l { color: var(--muted); font-size: .85rem; }
+  .bar-row { display: grid; grid-template-columns: 140px 1fr 110px; gap: 10px; align-items: center; margin: 6px 0; font-size: .9rem; }
+  .bar { background: var(--primary); height: 16px; border-radius: 4px; min-width: 2px; }
+  .low { color: var(--warn); font-weight: 600; }
+  #toast { position: fixed; bottom: 20px; right: 20px; background: #111827; color: #fff; padding: 10px 16px;
+           border-radius: 8px; display: none; max-width: 420px; z-index: 50; }
+  #toast.err { background: var(--danger); }
+  #toast.ok { background: var(--ok); }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center;
+             justify-content: center; z-index: 20; padding: 16px; }
+  .overlay.show { display: flex; }
+  .modal { background: var(--card); border-radius: 10px; padding: 20px; width: 100%; max-width: 440px; }
+  .modal h2 { margin-top: 0; font-size: 1.1rem; }
+  .modal .row { display: grid; gap: 10px; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  #loginBox { max-width: 380px; margin: 80px auto; }
+  .hint { color: var(--muted); font-size: .8rem; margin-top: 8px; }
+  .error { color: var(--danger); font-size: .85rem; min-height: 1.2em; margin-top: 8px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Product Inventory</h1>
+  <div class="user hidden" id="userBox">
+    <span class="badge" id="roleBadge"></span>
+    <button class="secondary small" id="logoutBtn" style="color:#fff;border-color:rgba(255,255,255,.5)">Đăng xuất</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LOGIN ============ -->
+  <section id="loginBox" class="card">
+    <h2 style="margin-top:0">Đăng nhập</h2>
+    <label>Email <input id="loginEmail" type="email" value="admin@system.com"></label>
+    <label style="margin-top:10px">Mật khẩu <input id="loginPassword" type="password" value="admin123"></label>
+    <div class="toolbar"><button id="loginBtn">Đăng nhập</button></div>
+    <div class="error" id="loginError"></div>
+    <div class="hint">Tài khoản mẫu: admin / manager / analyst (xem README).</div>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <section id="app" class="hidden">
+    <div class="tabs">
+      <button class="tab active" data-tab="products">Sản phẩm</button>
+      <button class="tab" data-tab="stats">Thống kê</button>
+    </div>
+
+    <!-- ---- Products ---- -->
+    <div id="tab-products">
+      <div class="card">
+        <div class="filters">
+          <label>Tên sản phẩm <input id="fName"></label>
+          <label>Danh mục <select id="fCategory"><option value="">Tất cả</option></select></label>
+          <label>Chất liệu <input id="fMaterial"></label>
+          <label>Giá từ <input id="fMin" type="number" min="0" step="0.01"></label>
+          <label>Giá đến <input id="fMax" type="number" min="0" step="0.01"></label>
+          <label>Tồn kho
+            <select id="fStock"><option value="">Tất cả</option><option value="true">Còn hàng</option><option value="false">Hết hàng</option></select>
+          </label>
+          <label>Sắp xếp theo
+            <select id="fSort">
+              <option value="productId">Mã SP</option><option value="productName">Tên</option>
+              <option value="price">Giá</option><option value="quantity">Số lượng</option>
+              <option value="releaseDate">Ngày phát hành</option>
+            </select>
+          </label>
+          <label>Thứ tự <select id="fDir"><option value="asc">Tăng dần</option><option value="desc">Giảm dần</option></select></label>
+          <label>Số dòng / trang
+            <select id="fSize"><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+          </label>
+          <label>Kiểu xem
+            <select id="fView"><option value="table">Bảng (phân trang)</option><option value="grouped">Nhóm theo danh mục</option></select>
+          </label>
+        </div>
+        <div class="toolbar">
+          <button id="searchBtn">Tìm kiếm</button>
+          <button class="secondary" id="resetBtn">Xóa lọc</button>
+          <span class="spacer"></span>
+          <button class="secondary" id="exportCsvBtn">Xuất CSV</button>
+          <button class="secondary" id="exportXlsxBtn">Xuất Excel</button>
+          <button id="addBtn" class="hidden">+ Thêm sản phẩm</button>
+        </div>
+      </div>
+
+      <div class="card" id="results"></div>
+    </div>
+
+    <!-- ---- Statistics ---- -->
+    <div id="tab-stats" class="hidden">
+      <div class="card">
+        <div class="filters" style="max-width:480px">
+          <label>Ngưỡng "sắp hết hàng" (SL &lt;) <input id="sThreshold" type="number" min="0" value="50"></label>
+          <label>Số SP giá cao nhất <input id="sTop" type="number" min="1" max="50" value="5"></label>
+        </div>
+        <div class="toolbar"><button id="statsBtn">Cập nhật</button></div>
+      </div>
+      <div id="statsBody"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ Product modal ============ -->
+<div class="overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">Thêm sản phẩm</h2>
+    <div class="row">
+      <label>Tên sản phẩm * <input id="mName" placeholder="Viết hoa chữ đầu, 3-51 ký tự"></label>
+      <label>Danh mục <select id="mCategory"></select></label>
+      <label>Chất liệu <input id="mMaterial"></label>
+      <label>Giá * <input id="mPrice" type="number" min="0" step="0.01"></label>
+      <label>Số lượng * <input id="mQuantity" type="number" min="0" step="1"></label>
+      <label>Ngày phát hành <input id="mDate" type="date"></label>
+    </div>
+    <div class="error" id="modalError"></div>
+    <div class="actions">
+      <button class="secondary" id="modalCancel">Hủy</button>
+      <button id="modalSave">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var state = { token: null, role: null, page: 0, totalPages: 0, rows: {}, editingId: null };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- helpers ----------
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function money(v) {
+    if (v === null || v === undefined) { return ''; }
+    return Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function toast(msg, type) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = type || '';
+    t.style.display = 'block';
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.style.display = 'none'; }, 4000);
+  }
+  function canWrite() { return state.role === 'admin' || state.role === 'manager'; }
+  function canDelete() { return state.role === 'admin'; }
+
+  function api(path, options) {
+    options = options || {};
+    var headers = {};
+    if (state.token) { headers['Authorization'] = 'Bearer ' + state.token; }
+    if (options.body !== undefined) { headers['Content-Type'] = 'application/json'; }
+
+    return fetch(path, {
+      method: options.method || 'GET',
+      headers: headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+    }).then(function (res) {
+      if (res.ok) { return res; }
+      if (res.status === 401 && path !== '/api/auth') { logout(); }
+      return res.json().catch(function () { return {}; }).then(function (err) {
+        var text = (err.errorCode ? err.errorCode + ': ' : '') + (err.message || ('HTTP ' + res.status));
+        throw new Error(text);
+      });
+    });
+  }
+  function apiJson(path, options) {
+    return api(path, options).then(function (res) { return res.json(); });
+  }
+
+  function filterParams(extra) {
+    var p = new URLSearchParams();
+    var map = { name: 'fName', category: 'fCategory', material: 'fMaterial',
+                minPrice: 'fMin', maxPrice: 'fMax', inStock: 'fStock' };
+    Object.keys(map).forEach(function (key) {
+      var v = $(map[key]).value.trim();
+      if (v !== '') { p.set(key, v); }
+    });
+    Object.keys(extra || {}).forEach(function (k) { p.set(k, extra[k]); });
+    return p.toString();
+  }
+
+  // ---------- auth ----------
+  function showApp(show) {
+    $('loginBox').classList.toggle('hidden', show);
+    $('app').classList.toggle('hidden', !show);
+    $('userBox').classList.toggle('hidden', !show);
+  }
+
+  function login() {
+    $('loginError').textContent = '';
+    apiJson('/api/auth', { method: 'POST', body: { email: $('loginEmail').value.trim(), password: $('loginPassword').value } })
+      .then(function (data) {
+        state.token = data.token;
+        state.role = data.role;
+        try { sessionStorage.setItem('pim', JSON.stringify({ token: data.token, role: data.role })); } catch (e) { /* ignore */ }
+        startApp();
+      })
+      .catch(function (e) { $('loginError').textContent = e.message; });
+  }
+
+  function logout() {
+    state.token = null;
+    state.role = null;
+    try { sessionStorage.removeItem('pim'); } catch (e) { /* ignore */ }
+    showApp(false);
+  }
+
+  function startApp() {
+    $('roleBadge').textContent = state.role;
+    $('addBtn').classList.toggle('hidden', !canWrite());
+    showApp(true);
+    loadCategories().then(function () { search(0); });
+  }
+
+  // ---------- categories ----------
+  function loadCategories() {
+    return apiJson('/api/categories').then(function (list) {
+      var filter = '<option value="">Tất cả</option>';
+      var form = '<option value="">-- Không chọn --</option>';
+      list.forEach(function (c) {
+        filter += '<option value="' + esc(c.categoryName) + '">' + esc(c.categoryName) + '</option>';
+        form += '<option value="' + esc(c.categoryId) + '">' + esc(c.categoryName) + '</option>';
+      });
+      $('fCategory').innerHTML = filter;
+      $('mCategory').innerHTML = form;
+    }).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  // ---------- products ----------
+  function search(page) {
+    state.page = page;
+    if ($('fView').value === 'grouped') { return searchGrouped(); }
+    var qs = filterParams({ page: page, size: $('fSize').value, sort: $('fSort').value, direction: $('fDir').value });
+    return apiJson('/api/products/page?' + qs).then(renderTable).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  function actionsCell(p) {
+    var html = '';
+    if (canWrite()) { html += '<button class="secondary small" data-edit="' + esc(p.productId) + '">Sửa</button> '; }
+    if (canDelete()) { html += '<button class="danger small" data-del="' + esc(p.productId) + '">Xóa</button>'; }
+    return html;
+  }
+
+  function renderTable(page) {
+    state.totalPages = page.totalPages;
+    state.rows = {};
+    var html = '<div class="table-wrap"><table><thead><tr>' +
+      '<th>ID</th><th>Tên</th><th>Danh mục</th><th>Chất liệu</th><th class="num">Giá</th><th class="num">SL</th><th>Phát hành</th><th></th>' +
+      '</tr></thead><tbody>';
+    if (page.content.length === 0) {
+      html += '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Không có sản phẩm phù hợp</td></tr>';
+    }
+    page.content.forEach(function (p) {
+      state.rows[p.productId] = p;
+      html += '<tr><td>' + esc(p.productId) + '</td><td>' + esc(p.productName) + '</td>' +
+        '<td>' + esc(p.category ? p.category.categoryName : '') + '</td><td>' + esc(p.material) + '</td>' +
+        '<td class="num">' + money(p.price) + '</td><td class="num">' + esc(p.quantity) + '</td>' +
+        '<td>' + esc(p.releaseDate) + '</td><td>' + actionsCell(p) + '</td></tr>';
+    });
+    html += '</tbody></table></div>' +
+      '<div class="pager"><span>' + esc(page.totalElements) + ' sản phẩm</span>' +
+      '<button class="secondary small" id="prevBtn"' + (page.first ? ' disabled' : '') + '>&laquo; Trước</button>' +
+      '<span>Trang ' + (page.totalPages === 0 ? 0 : page.page + 1) + ' / ' + esc(page.totalPages) + '</span>' +
+      '<button class="secondary small" id="nextBtn"' + (page.last ? ' disabled' : '') + '>Sau &raquo;</button></div>';
+    $('results').innerHTML = html;
+  }
+
+  function searchGrouped() {
+    return apiJson('/api/products/search?' + filterParams()).then(function (groups) {
+      state.rows = {};
+      var html = '';
+      if (groups.length === 0) { html = '<div style="color:var(--muted)">Không có sản phẩm phù hợp</div>'; }
+      groups.forEach(function (g) {
+        html += '<div class="group" style="margin-bottom:18px"><h3>' + esc(g.categoryName) +
+          ' <small>(' + g.products.length + ' sản phẩm)' + (g.description ? ' - ' + esc(g.description) : '') + '</small></h3>' +
+          '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Tên</th><th>Chất liệu</th><th class="num">Giá</th><th class="num">SL</th><th>Phát hành</th></tr></thead><tbody>';
+        g.products.forEach(function (p) {
+          html += '<tr><td>' + esc(p.productId) + '</td><td>' + esc(p.productName) + '</td><td>' + esc(p.material) + '</td>' +
+            '<td class="num">' + money(p.price) + '</td><td class="num">' + esc(p.quantity) + '</td><td>' + esc(p.releaseDate) + '</td></tr>';
+        });
+        html += '</tbody></table></div></div>';
+      });
+      $('results').innerHTML = html;
+    }).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  function resetFilters() {
+    ['fName', 'fMaterial', 'fMin', 'fMax'].forEach(function (id) { $(id).value = ''; });
+    $('fCategory').value = '';
+    $('fStock').value = '';
+    search(0);
+  }
+
+  // ---------- export ----------
+  function exportFile(format) {
+    var qs = filterParams({ format: format });
+    var headers = { 'Authorization': 'Bearer ' + state.token };
+    fetch('/api/products/export?' + qs, { headers: headers }).then(function (res) {
+      if (!res.ok) {
+        return res.json().catch(function () { return {}; }).then(function (err) {
+          throw new Error((err.errorCode ? err.errorCode + ': ' : '') + (err.message || 'Export failed'));
+        });
+      }
+      return res.blob();
+    }).then(function (blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'products.' + format;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast('Đã xuất file products.' + format, 'ok');
+    }).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  // ---------- add / edit / delete ----------
+  function openModal(product) {
+    state.editingId = product ? product.productId : null;
+    $('modalTitle').textContent = product ? 'Sửa sản phẩm #' + product.productId : 'Thêm sản phẩm';
+    $('mName').value = product ? product.productName : '';
+    $('mMaterial').value = product && product.material ? product.material : '';
+    $('mPrice').value = product ? product.price : '';
+    $('mQuantity').value = product ? product.quantity : '';
+    $('mDate').value = product && product.releaseDate ? product.releaseDate : '';
+    $('mCategory').value = product && product.category ? String(product.category.categoryId) : '';
+    $('modalError').textContent = '';
+    $('modalOverlay').classList.add('show');
+  }
+  function closeModal() { $('modalOverlay').classList.remove('show'); }
+
+  function saveProduct() {
+    var body = {
+      productName: $('mName').value.trim(),
+      material: $('mMaterial').value.trim() || null,
+      price: $('mPrice').value === '' ? null : Number($('mPrice').value),
+      quantity: $('mQuantity').value === '' ? null : Number($('mQuantity').value),
+      releaseDate: $('mDate').value || null,
+      categoryId: $('mCategory').value === '' ? null : Number($('mCategory').value)
+    };
+    var editing = state.editingId !== null;
+    var path = editing ? '/api/products/' + state.editingId : '/api/products';
+
+    apiJson(path, { method: editing ? 'PUT' : 'POST', body: body }).then(function () {
+      closeModal();
+      toast(editing ? 'Đã cập nhật sản phẩm' : 'Đã thêm sản phẩm', 'ok');
+      search(state.page);
+    }).catch(function (e) { $('modalError').textContent = e.message; });
+  }
+
+  function deleteProduct(id) {
+    if (!window.confirm('Xóa sản phẩm #' + id + '?')) { return; }
+    apiJson('/api/products/' + id, { method: 'DELETE' }).then(function () {
+      toast('Đã xóa sản phẩm', 'ok');
+      search(state.page);
+    }).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  // ---------- statistics ----------
+  function productRows(list) {
+    if (list.length === 0) { return '<tr><td colspan="4" style="color:var(--muted)">Không có</td></tr>'; }
+    return list.map(function (p) {
+      return '<tr><td>' + esc(p.productId) + '</td><td>' + esc(p.productName) + '</td>' +
+        '<td class="num">' + money(p.price) + '</td><td class="num">' + esc(p.quantity) + '</td></tr>';
+    }).join('');
+  }
+
+  function loadStats() {
+    var qs = 'lowStockThreshold=' + encodeURIComponent($('sThreshold').value) + '&top=' + encodeURIComponent($('sTop').value);
+    apiJson('/api/statistics?' + qs).then(function (s) {
+      var max = 0;
+      s.byCategory.forEach(function (c) { max = Math.max(max, Number(c.totalValue)); });
+
+      var html = '<div class="kpis">' +
+        '<div class="kpi"><div class="v">' + esc(s.totalProducts) + '</div><div class="l">Tổng số sản phẩm</div></div>' +
+        '<div class="kpi"><div class="v">' + esc(s.totalQuantity) + '</div><div class="l">Tổng số lượng tồn kho</div></div>' +
+        '<div class="kpi"><div class="v">' + money(s.totalInventoryValue) + '</div><div class="l">Tổng giá trị kho</div></div></div>';
+
+      html += '<div class="card"><h3 style="margin-top:0">Giá trị kho theo danh mục</h3>';
+      s.byCategory.forEach(function (c) {
+        var pct = max > 0 ? Math.round(Number(c.totalValue) / max * 100) : 0;
+        html += '<div class="bar-row"><span>' + esc(c.categoryName) + ' <small style="color:var(--muted)">(' + esc(c.productCount) + ' SP)</small></span>' +
+          '<div><div class="bar" style="width:' + pct + '%"></div></div><span style="text-align:right">' + money(c.totalValue) + '</span></div>';
+      });
+      html += '</div>';
+
+      html += '<div class="card"><h3 style="margin-top:0">Sắp hết hàng (SL &lt; ' + esc(s.lowStockThreshold) + ')</h3>' +
+        '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Tên</th><th class="num">Giá</th><th class="num">SL</th></tr></thead><tbody>' +
+        productRows(s.lowStock).replace(/<td class="num">(\d+)<\/td><\/tr>/g, '<td class="num low">$1</td></tr>') +
+        '</tbody></table></div></div>';
+
+      html += '<div class="card"><h3 style="margin-top:0">Sản phẩm giá cao nhất</h3>' +
+        '<div class="table-wrap"><table><thead><tr><th>ID</th><th>Tên</th><th class="num">Giá</th><th class="num">SL</th></tr></thead><tbody>' +
+        productRows(s.topExpensive) + '</tbody></table></div></div>';
+
+      $('statsBody').innerHTML = html;
+    }).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  // ---------- events ----------
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === name); });
+    $('tab-products').classList.toggle('hidden', name !== 'products');
+    $('tab-stats').classList.toggle('hidden', name !== 'stats');
+    if (name === 'stats') { loadStats(); }
+  }
+
+  $('loginBtn').addEventListener('click', login);
+  $('loginPassword').addEventListener('keydown', function (e) { if (e.key === 'Enter') { login(); } });
+  $('logoutBtn').addEventListener('click', logout);
+  $('searchBtn').addEventListener('click', function () { search(0); });
+  $('resetBtn').addEventListener('click', resetFilters);
+  $('exportCsvBtn').addEventListener('click', function () { exportFile('csv'); });
+  $('exportXlsxBtn').addEventListener('click', function () { exportFile('xlsx'); });
+  $('addBtn').addEventListener('click', function () { openModal(null); });
+  $('modalCancel').addEventListener('click', closeModal);
+  $('modalSave').addEventListener('click', saveProduct);
+  $('statsBtn').addEventListener('click', loadStats);
+  ['fSort', 'fDir', 'fSize', 'fView', 'fCategory', 'fStock'].forEach(function (id) {
+    $(id).addEventListener('change', function () { search(0); });
+  });
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+  });
+
+  // Su kien cho cac nut sinh dong (Sua / Xoa / Trang truoc / Trang sau)
+  $('results').addEventListener('click', function (e) {
+    var t = e.target;
+    if (!(t instanceof HTMLElement)) { return; }
+    if (t.id === 'prevBtn') { search(state.page - 1); }
+    else if (t.id === 'nextBtn') { search(state.page + 1); }
+    else if (t.hasAttribute('data-edit')) { openModal(state.rows[t.getAttribute('data-edit')]); }
+    else if (t.hasAttribute('data-del')) { deleteProduct(t.getAttribute('data-del')); }
+  });
+
+  // Khoi phuc phien dang nhap neu co
+  try {
+    var saved = JSON.parse(sessionStorage.getItem('pim') || 'null');
+    if (saved && saved.token) { state.token = saved.token; state.role = saved.role; startApp(); }
+  } catch (e) { /* ignore */ }
+})();
+</script>
+</body>
+</html>

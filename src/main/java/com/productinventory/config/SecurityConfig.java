@@ -42,6 +42,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
 
+                // Login + Swagger
                 .requestMatchers(
                     "/api/auth",
                     "/swagger-ui.html",
@@ -49,18 +50,24 @@ public class SecurityConfig {
                     "/v3/api-docs/**"
                 ).permitAll()
 
-                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**")
+                // Doc + search: admin, manager, analyst
+                .requestMatchers(HttpMethod.GET,
+                        "/api/products", "/api/products/**",
+                        "/api/statistics", "/api/categories")
                     .hasAnyRole("ADMIN", "MANAGER", "ANALYST")
 
+                // Them + sua: admin, manager
                 .requestMatchers(HttpMethod.POST, "/api/products/**", "/api/products")
                     .hasAnyRole("ADMIN", "MANAGER")
 
                 .requestMatchers(HttpMethod.PUT, "/api/products/**")
                     .hasAnyRole("ADMIN", "MANAGER")
 
+                // Xoa: chi admin
                 .requestMatchers(HttpMethod.DELETE, "/api/products/**")
                     .hasRole("ADMIN")
 
+                // Cac API khac can dang nhap
                 .requestMatchers("/api/**").authenticated()
 
                 .anyRequest().permitAll()
