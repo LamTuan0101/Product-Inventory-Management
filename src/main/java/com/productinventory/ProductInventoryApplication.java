@@ -1,4 +1,4 @@
-package com.productinventory.product_inventory;
+package com.productinventory;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "Product")
+@Table(name = "Product", schema = "dbo")
 public class Product {
 
     @Id
@@ -27,13 +27,9 @@ public class Product {
     @Column(name = "ReleaseDate")
     private LocalDate releaseDate;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-        name = "CategoryID",
-        referencedColumnName = "CategoryID",
-        nullable = true
-    )
-    private Category category;
+@ManyToOne(fetch = FetchType.LAZY)
+@JoinColumn(name = "CategoryID", referencedColumnName = "CategoryID")
+private Category category;
 
     public Product() {
     }

@@ -1,9 +1,11 @@
 
 package com.productinventory.exception;
 
-public class ResourceNotFoundException extends RuntimeException {
+import com.productinventory.enums.ErrorCode;
+
+public class ResourceNotFoundException extends AppException {
 
     public ResourceNotFoundException(String message) {
-        super(message);
+        super(ErrorCode.RESOURCE_NOT_FOUND, message);
     }
 }

@@ -3,17 +3,17 @@ package com.productinventory.entity;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Category")
+@Table(name = "Category", schema = "dbo")
 public class Category {
 
     @Id
-    @Column(name = "CategoryID")
+    @Column(name = "CategoryID", nullable = false)
     private Integer categoryId;
 
-    @Column(name = "CategoryName")
+    @Column(name = "CategoryName", nullable = false, length = 255)
     private String categoryName;
 
-    @Column(name = "Description")
+    @Column(name = "Description", length = 500)
     private String description;
 
     public Category() {
